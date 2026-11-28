@@ -21,8 +21,10 @@ export class JwtAuthProvider extends JwtBearerProvider<User> {
   }
 
   // Usa el sujeto del JWT como identificador para recuperar al usuario.
-  validate({ sub }: JwtClaims) {
-    return sub ? this.findById(sub) : null;
+  async validate({ sub, sv }: JwtClaims) {
+    if (!sub) return null;
+    const user = await this.findById(sub);
+    return user?.isActive && (sv ?? 0) === user.sessionVersion ? user : null;
   }
 
   findById(id: string): Promise<User | null> {

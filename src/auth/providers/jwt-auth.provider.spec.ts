@@ -8,7 +8,7 @@ import { JwtAuthProvider } from './jwt-auth.provider.js';
 
 describe('JWT authentication', () => {
   it('accepts a freshly issued access token and loads its user', async () => {
-    const user = { id: 'user-id' };
+    const user = { id: 'user-id', isActive: true, sessionVersion: 0 };
     const users = { findOneBy: vi.fn().mockResolvedValue(user) };
     const module = await Test.createTestingModule({
       imports: [
@@ -39,5 +39,31 @@ describe('JWT authentication', () => {
     ).resolves.toMatchObject({ user });
     expect(users.findOneBy).toHaveBeenCalledWith({ id: user.id });
     await module.close();
+  });
+  it('rejects disabled users and superseded sessions, preserving current sessions', async () => {
+    const user = { id: 'user-id', isActive: true, sessionVersion: 2 };
+    const provider = new JwtAuthProvider(
+      { findOneBy: vi.fn().mockResolvedValue(user) } as never,
+      { registerProvider: vi.fn() } as never,
+    );
+    await expect(
+      provider.validate({ sub: user.id, sv: 1 } as never),
+    ).resolves.toBeNull();
+    await expect(
+      provider.validate({ sub: user.id, sv: 2 } as never),
+    ).resolves.toBe(user);
+    user.isActive = false;
+    await expect(
+      provider.validate({ sub: user.id, sv: 2 } as never),
+    ).resolves.toBeNull();
+    user.isActive = true;
+    user.sessionVersion = 0;
+    await expect(provider.validate({ sub: user.id } as never)).resolves.toBe(
+      user,
+    );
+    user.sessionVersion = 1;
+    await expect(
+      provider.validate({ sub: user.id } as never),
+    ).resolves.toBeNull();
   });
 });

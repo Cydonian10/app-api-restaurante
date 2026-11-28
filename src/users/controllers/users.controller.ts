@@ -3,6 +3,7 @@ import {
   Body,
   Controller,
   Get,
+  HttpCode,
   Param,
   Patch,
   ParseUUIDPipe,
@@ -20,6 +21,7 @@ import {
   ApiConflictResponse,
   ApiOkResponse,
   ApiNotFoundResponse,
+  ApiNoContentResponse,
   ApiOperation,
   ApiQuery,
   ApiTags,
@@ -55,6 +57,11 @@ import {
   setUserActivitySchema,
   type SetUserActivityDto,
 } from '../dtos/set-user-activity.dto.js';
+import { SetUserPasswordCommand } from '../commands/set-user-password/set-user-password.command.js';
+import {
+  setUserPasswordSchema,
+  type SetUserPasswordDto,
+} from '../dtos/set-user-password.dto.js';
 
 @ApiTags('Usuarios')
 @ApiBearerAuth()
@@ -206,6 +213,41 @@ export class UsersController {
     return this.commands.execute(
       new SetUserActivityCommand(id, actorId, body.isActive),
     );
+  }
+
+  @Patch(':id/password')
+  @HttpCode(204)
+  @Authenticate({ providers: [JwtAuthProvider] })
+  @UseGuards(ListUsersAdminGuard)
+  @ApiOperation({
+    summary: 'Cambiar la contraseña de un usuario (solo administradores)',
+  })
+  @ApiBody({
+    schema: {
+      type: 'object',
+      required: ['password'],
+      properties: {
+        password: {
+          type: 'string',
+          format: 'password',
+          minLength: 8,
+          maxLength: 128,
+        },
+      },
+    },
+  })
+  @ApiNoContentResponse({ description: 'Contraseña actualizada.' })
+  @ApiBadRequestResponse({
+    description: 'Identificador o contraseña inválidos.',
+  })
+  @ApiUnauthorizedResponse({ description: 'Token ausente o inválido.' })
+  @ApiForbiddenResponse({ description: 'Se requiere el rol ADMIN.' })
+  @ApiNotFoundResponse({ description: 'Usuario no encontrado.' })
+  async setPassword(
+    @Param('id', ParseUUIDPipe) id: string,
+    @Body({ schema: setUserPasswordSchema }) body: SetUserPasswordDto,
+  ): Promise<void> {
+    await this.commands.execute(new SetUserPasswordCommand(id, body.password));
   }
 
   @Post()

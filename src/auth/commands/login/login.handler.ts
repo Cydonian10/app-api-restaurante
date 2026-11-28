@@ -26,15 +26,25 @@ export class LoginHandler implements ICommandHandler<LoginCommand> {
 
     const valid = await this.hasher.verify(data.password, user?.passwordHash);
 
-    if (!user || !valid)
+    if (!user || !valid || !user.isActive)
       throw new UnauthorizedException('Correo o contraseña incorrectos');
 
     if (this.hasher.needsRehash(user.passwordHash)) {
-      await this.users.update({ id: user.id }, { passwordHash: data.password });
+      const hash = await this.hasher.hash(data.password);
+      await this.users
+        .createQueryBuilder()
+        .update(User)
+        .set({ passwordHash: hash })
+        .where('id = :id AND password_hash = :oldHash', {
+          id: user.id,
+          oldHash: user.passwordHash,
+        })
+        .execute();
     }
 
     const { accessToken } = await this.tokens.issue(user.id, {
       method: 'password',
+      claims: { sv: user.sessionVersion },
     });
 
     return { accessToken, user: PublicUser.toDto(user) };

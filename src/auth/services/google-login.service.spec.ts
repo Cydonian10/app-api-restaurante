@@ -41,6 +41,8 @@ describe('Google login flow', () => {
     const tokens = { issue: vi.fn().mockResolvedValue({ accessToken: 'jwt' }) };
     const user = {
       id: 'user-id',
+      isActive: true,
+      sessionVersion: 0,
       person: {
         id: 'person-id',
         name: 'Ana',
@@ -90,5 +92,25 @@ describe('Google login flow', () => {
     });
     expect(users.findOneBy).toHaveBeenCalledWith({ id: 'user-id' });
     await expect(service.exchange(code, started.binding)).rejects.toThrow();
+  });
+  it('rejects disabled accounts and codes issued before password changes', async () => {
+    const user = { id: 'user-id', isActive: false, sessionVersion: 1 };
+    const tokens = { issue: vi.fn() };
+    const service = new GoogleLoginService(
+      new ConfigService(),
+      {} as never,
+      {
+        take: vi
+          .fn()
+          .mockResolvedValue({ userId: user.id, sessionVersion: '0' }),
+      } as never,
+      {} as never,
+      tokens as never,
+      { findOneBy: vi.fn().mockResolvedValue(user) } as never,
+    );
+    await expect(service.exchange('code', 'binding')).rejects.toThrow();
+    user.isActive = true;
+    await expect(service.exchange('code', 'binding')).rejects.toThrow();
+    expect(tokens.issue).not.toHaveBeenCalled();
   });
 });

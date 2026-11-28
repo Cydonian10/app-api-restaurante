@@ -8,6 +8,7 @@ import { ListUsersHandler } from './queries/list-users/list-users.handler.js';
 import { GetAdminUserHandler } from './queries/get-admin-user/get-admin-user.handler.js';
 import { UpdateUserHandler } from './commands/update-user/update-user.handler.js';
 import { SetUserActivityHandler } from './commands/set-user-activity/set-user-activity.handler.js';
+import { SetUserPasswordHandler } from './commands/set-user-password/set-user-password.handler.js';
 
 @Module({
   imports: [TypeOrmModule.forFeature([User, Person])],
@@ -18,6 +19,7 @@ import { SetUserActivityHandler } from './commands/set-user-activity/set-user-ac
     GetAdminUserHandler,
     UpdateUserHandler,
     SetUserActivityHandler,
+    SetUserPasswordHandler,
   ],
 })
 export class UsersModule {}

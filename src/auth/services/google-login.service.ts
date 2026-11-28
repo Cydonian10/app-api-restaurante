@@ -73,11 +73,17 @@ export class GoogleLoginService {
     const flow = await this.flows.take(query.state, 'login', digest(binding));
     const profile = await this.client.finish(query, flow.verifier, flow.nonce);
     const userId = await this.accounts.resolve(profile, flow.linkUserId);
+    const user = await this.users.findOneBy({ id: userId });
+    if (!user?.isActive) throw new UnauthorizedException();
     const code = randomBytes(32).toString('base64url');
     await this.flows.put(
       digest(code),
       'exchange',
-      { browserHash: digest(binding), userId },
+      {
+        browserHash: digest(binding),
+        userId,
+        sessionVersion: String(user.sessionVersion),
+      },
       60_000,
     );
     const url = new URL(this.frontendCallback);
@@ -94,10 +100,11 @@ export class GoogleLoginService {
       digest(binding),
     );
     const user = await this.users.findOneBy({ id: flow.userId });
-    if (!user) throw new UnauthorizedException();
+    if (!user?.isActive || flow.sessionVersion !== String(user.sessionVersion))
+      throw new UnauthorizedException();
     const result = await this.tokens.issue(flow.userId, {
       method: 'oidc:google',
-      claims: { amr: ['oidc:google'] },
+      claims: { amr: ['oidc:google'], sv: user.sessionVersion },
     });
     return { ...result, user: PublicUser.toDto(user) };
   }

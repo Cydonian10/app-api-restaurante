@@ -29,7 +29,7 @@ describe('POST /users authorization and validation', () => {
   const users = {
     findOneBy: vi.fn(async ({ id }: { id: string }) =>
       Object.values(UserRole).includes(id as UserRole)
-        ? { id, role: id }
+        ? { id, role: id, isActive: true, sessionVersion: 0 }
         : null,
     ),
   };
@@ -129,6 +129,45 @@ describe('POST /users authorization and validation', () => {
     expect(commands.execute).not.toHaveBeenCalled();
   });
 
+  describe('PATCH /users/:id/password', () => {
+    const path = '/users/a27aa1c9-16ef-46b8-9255-7961a69e4015/password';
+    it('requires an administrator', async () => {
+      await request(app.getHttpServer())
+        .patch(path)
+        .send({ password: 'new-password' })
+        .expect(401);
+      const { accessToken } = await tokens.issue(UserRole.CLIENTE);
+      await request(app.getHttpServer())
+        .patch(path)
+        .set('Authorization', `Bearer ${accessToken}`)
+        .send({ password: 'new-password' })
+        .expect(403);
+      expect(commands.execute).not.toHaveBeenCalled();
+    });
+    it('validates password length and changes it without returning credentials', async () => {
+      const { accessToken } = await tokens.issue(UserRole.ADMIN);
+      for (const password of ['short', 'x'.repeat(129)]) {
+        await request(app.getHttpServer())
+          .patch(path)
+          .set('Authorization', `Bearer ${accessToken}`)
+          .send({ password })
+          .expect(400);
+      }
+      expect(commands.execute).not.toHaveBeenCalled();
+      const response = await request(app.getHttpServer())
+        .patch(path)
+        .set('Authorization', `Bearer ${accessToken}`)
+        .send({ password: 'new-password' })
+        .expect(204);
+      expect(response.text).toBe('');
+      expect(commands.execute).toHaveBeenCalledWith(
+        expect.objectContaining({
+          id: 'a27aa1c9-16ef-46b8-9255-7961a69e4015',
+          password: 'new-password',
+        }),
+      );
+    });
+  });
   describe('PUT /users/:id', () => {
     const id = 'a27aa1c9-16ef-46b8-9255-7961a69e4015';
     const edit = { name: 'Ana', email: 'ana@example.com', role: UserRole.MOZO };

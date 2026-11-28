@@ -45,4 +45,29 @@ describe('GoogleAccountResolver', () => {
     );
     expect(db.transaction).toHaveBeenCalledOnce();
   });
+  it('rejects an existing Google identity whose local account is disabled', async () => {
+    const manager = {
+      query: vi.fn(),
+      findOneBy: vi
+        .fn()
+        .mockResolvedValueOnce({ userId: 'disabled' })
+        .mockResolvedValueOnce({ id: 'disabled', isActive: false }),
+      insert: vi.fn(),
+    };
+    const resolver = new GoogleAccountResolver(
+      {
+        transaction: (fn: (manager: unknown) => unknown) => fn(manager),
+      } as never,
+      {} as never,
+    );
+    await expect(
+      resolver.resolveUser({
+        provider: 'google',
+        subject: 'google-id',
+        email: 'ana@example.com',
+        emailVerified: true,
+      } as never),
+    ).resolves.toBeNull();
+    expect(manager.insert).not.toHaveBeenCalled();
+  });
 });

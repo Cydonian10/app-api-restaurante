@@ -1,5 +1,5 @@
 import { PasswordHasher, type OidcProfile } from '@nestjs/authentication';
-import { Injectable } from '@nestjs/common';
+import { Injectable, UnauthorizedException } from '@nestjs/common';
 import { randomBytes, randomUUID } from 'node:crypto';
 import { DataSource } from 'typeorm';
 import { UserRole } from '../../users/enums/user-role.enum.js';
@@ -37,7 +37,7 @@ export class GoogleAccountResolver {
       },
       linkUserId,
     );
-    if (!user) throw new Error('Google account could not be linked');
+    if (!user) throw new UnauthorizedException('Google account could not be linked');
     return user.id;
   }
   async resolveUser(
@@ -63,11 +63,13 @@ export class GoogleAccountResolver {
       });
       if (identity) {
         if (linkUserId && identity.userId !== linkUserId) return null;
+        const linked = await manager.findOneBy(User, { id: identity.userId });
+        if (!linked?.isActive) return null;
         return { id: identity.userId };
       }
       if (linkUserId) {
         const local = (await manager.query(
-          'SELECT id FROM users WHERE id = $1',
+          'SELECT id FROM users WHERE id = $1 AND is_active = true',
           [linkUserId],
         )) as { id: string }[];
         if (!local.length) return null;
@@ -79,10 +81,14 @@ export class GoogleAccountResolver {
         return { id: linkUserId };
       }
       const users = (await manager.query(
-        'SELECT id, email_verified FROM users WHERE LOWER(email) = $1 LIMIT 2',
+        'SELECT id, email_verified, is_active FROM users WHERE LOWER(email) = $1 LIMIT 2',
         [email],
-      )) as { id: string; email_verified: boolean }[];
-      if (users.length > 1 || (users.length === 1 && !users[0].email_verified))
+      )) as { id: string; email_verified: boolean; is_active: boolean }[];
+      if (
+        users.length > 1 ||
+        (users.length === 1 &&
+          (!users[0].email_verified || !users[0].is_active))
+      )
         return null;
       let id = users[0]?.id;
       if (!id) {
