@@ -6,10 +6,16 @@ import { UsersController } from './controllers/users.controller.js';
 import { CreateUserHandler } from './commands/create-user/create-user.handler.js';
 import { ListUsersHandler } from './queries/list-users/list-users.handler.js';
 import { GetAdminUserHandler } from './queries/get-admin-user/get-admin-user.handler.js';
+import { UpdateUserHandler } from './commands/update-user/update-user.handler.js';
 
 @Module({
   imports: [TypeOrmModule.forFeature([User, Person])],
   controllers: [UsersController],
-  providers: [CreateUserHandler, ListUsersHandler, GetAdminUserHandler],
+  providers: [
+    CreateUserHandler,
+    ListUsersHandler,
+    GetAdminUserHandler,
+    UpdateUserHandler,
+  ],
 })
 export class UsersModule {}

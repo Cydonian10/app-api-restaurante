@@ -6,6 +6,7 @@ import {
   Param,
   ParseUUIDPipe,
   Post,
+  Put,
   Query,
   UseGuards,
 } from '@nestjs/common';
@@ -15,6 +16,7 @@ import {
   ApiBearerAuth,
   ApiBody,
   ApiForbiddenResponse,
+  ApiConflictResponse,
   ApiOkResponse,
   ApiNotFoundResponse,
   ApiOperation,
@@ -42,6 +44,11 @@ import { ListUsersAdminGuard } from '../guards/list-users-admin.guard.js';
 import { ListUsersQuery } from '../queries/list-users/list-users.query.js';
 import { GetAdminUserQuery } from '../queries/get-admin-user/get-admin-user.query.js';
 import { AdminUserDetailDto } from '../dtos/admin-user-detail.dto.js';
+import { UpdateUserCommand } from '../commands/update-user/update-user.command.js';
+import {
+  updateUserSchema,
+  type UpdateUserDto,
+} from '../dtos/update-user.dto.js';
 
 @ApiTags('Usuarios')
 @ApiBearerAuth()
@@ -102,6 +109,54 @@ export class UsersController {
   @ApiNotFoundResponse({ description: 'Usuario no encontrado.' })
   getAdmin(@Param('id', ParseUUIDPipe) id: string) {
     return this.queries.execute(new GetAdminUserQuery(id));
+  }
+
+  @Put(':id')
+  @Authenticate({ providers: [JwtAuthProvider] })
+  @UseGuards(ListUsersAdminGuard)
+  @ApiOperation({ summary: 'Editar un usuario (solo administradores)' })
+  @ApiBody({
+    schema: {
+      type: 'object',
+      required: ['name', 'email', 'role'],
+      properties: {
+        name: { type: 'string', minLength: 1, maxLength: 120 },
+        email: { type: 'string', format: 'email' },
+        role: { type: 'string', enum: Object.values(UserRole) },
+        lastName: {
+          type: 'string',
+          minLength: 1,
+          maxLength: 120,
+          nullable: true,
+        },
+        phone: { type: 'string', minLength: 1, maxLength: 30, nullable: true },
+        document: {
+          type: 'string',
+          minLength: 1,
+          maxLength: 50,
+          nullable: true,
+        },
+        birthDate: { type: 'string', format: 'date', nullable: true },
+        residence: {
+          type: 'string',
+          minLength: 1,
+          maxLength: 200,
+          nullable: true,
+        },
+      },
+    },
+  })
+  @ApiOkResponse({ type: AdminUserDetailDto })
+  @ApiBadRequestResponse({ description: 'Identificador o datos inválidos.' })
+  @ApiUnauthorizedResponse({ description: 'Token ausente o inválido.' })
+  @ApiForbiddenResponse({ description: 'Se requiere el rol ADMIN.' })
+  @ApiNotFoundResponse({ description: 'Usuario no encontrado.' })
+  @ApiConflictResponse({ description: 'El correo ya está registrado.' })
+  update(
+    @Param('id', ParseUUIDPipe) id: string,
+    @Body({ schema: updateUserSchema }) body: UpdateUserDto,
+  ) {
+    return this.commands.execute(new UpdateUserCommand(id, body));
   }
 
   @Post()

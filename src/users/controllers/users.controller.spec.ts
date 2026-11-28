@@ -129,6 +129,66 @@ describe('POST /users authorization and validation', () => {
     expect(commands.execute).not.toHaveBeenCalled();
   });
 
+  describe('PUT /users/:id', () => {
+    const id = 'a27aa1c9-16ef-46b8-9255-7961a69e4015';
+    const edit = { name: 'Ana', email: 'ana@example.com', role: UserRole.MOZO };
+
+    it('requires authentication and ADMIN before dispatching an update', async () => {
+      await request(app.getHttpServer())
+        .put(`/users/${id}`)
+        .send(edit)
+        .expect(401);
+      for (const role of Object.values(UserRole).filter(
+        (r) => r !== UserRole.ADMIN,
+      )) {
+        const { accessToken } = await tokens.issue(role);
+        await request(app.getHttpServer())
+          .put(`/users/${id}`)
+          .set('Authorization', `Bearer ${accessToken}`)
+          .send(edit)
+          .expect(403);
+      }
+      expect(commands.execute).not.toHaveBeenCalled();
+    });
+
+    it('validates the id and payload before dispatching an update', async () => {
+      const { accessToken } = await tokens.issue(UserRole.ADMIN);
+      await request(app.getHttpServer())
+        .put('/users/invalid')
+        .set('Authorization', `Bearer ${accessToken}`)
+        .send(edit)
+        .expect(400);
+      await request(app.getHttpServer())
+        .put(`/users/${id}`)
+        .set('Authorization', `Bearer ${accessToken}`)
+        .send({ ...edit, email: 'invalid' })
+        .expect(400);
+      expect(commands.execute).not.toHaveBeenCalled();
+    });
+
+    it('dispatches an administrative update and returns the detail', async () => {
+      const detail = {
+        id,
+        ...edit,
+        emailVerified: false,
+        isActive: true,
+        person: { name: edit.name, phone: null },
+      };
+      commands.execute.mockResolvedValue(detail);
+      const { accessToken } = await tokens.issue(UserRole.ADMIN);
+      const response = await request(app.getHttpServer())
+        .put(`/users/${id}`)
+        .set('Authorization', `Bearer ${accessToken}`)
+        .send({ ...edit, phone: null })
+        .expect(200);
+      expect(commands.execute.mock.calls[0][0]).toMatchObject({
+        id,
+        data: { ...edit, phone: null },
+      });
+      expect(response.body).toEqual(detail);
+    });
+  });
+
   describe('GET /users/:id', () => {
     const id = 'a27aa1c9-16ef-46b8-9255-7961a69e4015';
 
