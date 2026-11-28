@@ -189,6 +189,62 @@ describe('POST /users authorization and validation', () => {
     });
   });
 
+  describe('PATCH /users/:id/activity', () => {
+    const id = 'a27aa1c9-16ef-46b8-9255-7961a69e4015';
+
+    it('requires ADMIN before dispatching an activity change', async () => {
+      await request(app.getHttpServer())
+        .patch(`/users/${id}/activity`)
+        .send({ isActive: false })
+        .expect(401);
+      for (const role of Object.values(UserRole).filter(
+        (r) => r !== UserRole.ADMIN,
+      )) {
+        const { accessToken } = await tokens.issue(role);
+        await request(app.getHttpServer())
+          .patch(`/users/${id}/activity`)
+          .set('Authorization', `Bearer ${accessToken}`)
+          .send({ isActive: false })
+          .expect(403);
+      }
+      expect(commands.execute).not.toHaveBeenCalled();
+    });
+
+    it('rejects invalid identifiers and activity values before dispatching', async () => {
+      const { accessToken } = await tokens.issue(UserRole.ADMIN);
+      await request(app.getHttpServer())
+        .patch('/users/invalid/activity')
+        .set('Authorization', `Bearer ${accessToken}`)
+        .send({ isActive: false })
+        .expect(400);
+      for (const body of [{}, { isActive: 'false' }, { isActive: null }]) {
+        await request(app.getHttpServer())
+          .patch(`/users/${id}/activity`)
+          .set('Authorization', `Bearer ${accessToken}`)
+          .send(body)
+          .expect(400);
+      }
+      expect(commands.execute).not.toHaveBeenCalled();
+    });
+
+    it.each([true, false])(
+      'dispatches activity %s with the authenticated actor',
+      async (isActive) => {
+        commands.execute.mockResolvedValue({ id, isActive });
+        const { accessToken } = await tokens.issue(UserRole.ADMIN);
+        const response = await request(app.getHttpServer())
+          .patch(`/users/${id}/activity`)
+          .set('Authorization', `Bearer ${accessToken}`)
+          .send({ isActive })
+          .expect(200);
+        expect(response.body).toEqual({ id, isActive });
+        expect(commands.execute).toHaveBeenCalledWith(
+          expect.objectContaining({ id, actorId: UserRole.ADMIN, isActive }),
+        );
+      },
+    );
+  });
+
   describe('GET /users/:id', () => {
     const id = 'a27aa1c9-16ef-46b8-9255-7961a69e4015';
 

@@ -4,6 +4,11 @@ import { randomUUID } from 'node:crypto';
 import { DataSource } from 'typeorm';
 import { User } from '../../../auth/entities/user.entity.js';
 import { Person } from '../../entities/person.entity.js';
+import { UserRole } from '../../enums/user-role.enum.js';
+import {
+  ensureAnotherActiveAdmin,
+  lockAdminInvariant,
+} from '../admin-invariant.js';
 import { UpdateUserCommand } from './update-user.command.js';
 
 @CommandHandler(UpdateUserCommand)
@@ -13,8 +18,13 @@ export class UpdateUserHandler implements ICommandHandler<UpdateUserCommand> {
   async execute({ id, data }: UpdateUserCommand) {
     try {
       return await this.db.transaction(async (manager) => {
+        await lockAdminInvariant(manager);
         const user = await manager.findOneBy(User, { id });
         if (!user) throw new NotFoundException('Usuario no encontrado');
+
+        if (data.role !== UserRole.ADMIN) {
+          await ensureAnotherActiveAdmin(manager, user);
+        }
 
         if (user.email !== data.email) user.emailVerified = false;
         user.email = data.email;

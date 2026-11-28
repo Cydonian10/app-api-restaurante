@@ -26,6 +26,8 @@ function setup() {
     },
   };
   const manager = {
+    query: vi.fn().mockResolvedValue([]),
+    count: vi.fn().mockResolvedValue(2),
     findOneBy: vi.fn().mockResolvedValue(user),
     create: vi.fn((_entity: unknown, value: object) => value),
     save: vi.fn().mockResolvedValue(undefined),
@@ -131,5 +133,24 @@ describe('UpdateUserHandler', () => {
     await expect(
       handler.execute(new UpdateUserCommand('user-id', data)),
     ).rejects.toBe(failure);
+  });
+  it('rejects demoting the last active administrator without writing', async () => {
+    const { user, manager, handler } = setup();
+    user.role = UserRole.ADMIN;
+    user.isActive = true;
+    manager.count.mockResolvedValue(1);
+    await expect(
+      handler.execute(new UpdateUserCommand(user.id, data)),
+    ).rejects.toThrow(ConflictException);
+    expect(manager.save).not.toHaveBeenCalled();
+  });
+
+  it('allows demoting an administrator when another active administrator remains', async () => {
+    const { user, manager, handler } = setup();
+    user.role = UserRole.ADMIN;
+    user.isActive = true;
+    manager.count.mockResolvedValue(2);
+    const result = await handler.execute(new UpdateUserCommand(user.id, data));
+    expect(result.role).toBe(UserRole.MOZO);
   });
 });

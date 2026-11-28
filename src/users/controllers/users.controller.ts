@@ -1,9 +1,10 @@
-import { Authenticate } from '@nestjs/authentication';
+import { Authenticate, CurrentUser } from '@nestjs/authentication';
 import {
   Body,
   Controller,
   Get,
   Param,
+  Patch,
   ParseUUIDPipe,
   Post,
   Put,
@@ -49,6 +50,11 @@ import {
   updateUserSchema,
   type UpdateUserDto,
 } from '../dtos/update-user.dto.js';
+import { SetUserActivityCommand } from '../commands/set-user-activity/set-user-activity.command.js';
+import {
+  setUserActivitySchema,
+  type SetUserActivityDto,
+} from '../dtos/set-user-activity.dto.js';
 
 @ApiTags('Usuarios')
 @ApiBearerAuth()
@@ -151,12 +157,55 @@ export class UsersController {
   @ApiUnauthorizedResponse({ description: 'Token ausente o inválido.' })
   @ApiForbiddenResponse({ description: 'Se requiere el rol ADMIN.' })
   @ApiNotFoundResponse({ description: 'Usuario no encontrado.' })
-  @ApiConflictResponse({ description: 'El correo ya está registrado.' })
+  @ApiConflictResponse({
+    description: 'Correo duplicado o último administrador activo.',
+  })
   update(
     @Param('id', ParseUUIDPipe) id: string,
     @Body({ schema: updateUserSchema }) body: UpdateUserDto,
   ) {
     return this.commands.execute(new UpdateUserCommand(id, body));
+  }
+
+  @Patch(':id/activity')
+  @Authenticate({ providers: [JwtAuthProvider] })
+  @UseGuards(ListUsersAdminGuard)
+  @ApiOperation({
+    summary: 'Activar o desactivar un usuario (solo administradores)',
+  })
+  @ApiBody({
+    schema: {
+      type: 'object',
+      required: ['isActive'],
+      properties: { isActive: { type: 'boolean' } },
+    },
+  })
+  @ApiOkResponse({
+    schema: {
+      type: 'object',
+      required: ['id', 'isActive'],
+      properties: {
+        id: { type: 'string', format: 'uuid' },
+        isActive: { type: 'boolean' },
+      },
+    },
+  })
+  @ApiBadRequestResponse({ description: 'Identificador o estado inválido.' })
+  @ApiUnauthorizedResponse({ description: 'Token ausente o inválido.' })
+  @ApiForbiddenResponse({ description: 'Se requiere el rol ADMIN.' })
+  @ApiNotFoundResponse({ description: 'Usuario no encontrado.' })
+  @ApiConflictResponse({
+    description:
+      'No se puede desactivar la propia cuenta ni al último administrador activo.',
+  })
+  setActivity(
+    @Param('id', ParseUUIDPipe) id: string,
+    @CurrentUser('id') actorId: string,
+    @Body({ schema: setUserActivitySchema }) body: SetUserActivityDto,
+  ) {
+    return this.commands.execute(
+      new SetUserActivityCommand(id, actorId, body.isActive),
+    );
   }
 
   @Post()
