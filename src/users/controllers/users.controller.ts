@@ -1,5 +1,14 @@
 import { Authenticate } from '@nestjs/authentication';
-import { Body, Controller, Get, Post, Query, UseGuards } from '@nestjs/common';
+import {
+  Body,
+  Controller,
+  Get,
+  Param,
+  ParseUUIDPipe,
+  Post,
+  Query,
+  UseGuards,
+} from '@nestjs/common';
 import { CommandBus, QueryBus } from '@nestjs/cqrs';
 import {
   ApiBadRequestResponse,
@@ -7,6 +16,7 @@ import {
   ApiBody,
   ApiForbiddenResponse,
   ApiOkResponse,
+  ApiNotFoundResponse,
   ApiOperation,
   ApiQuery,
   ApiTags,
@@ -30,6 +40,8 @@ import {
 import { UserRole } from '../enums/user-role.enum.js';
 import { ListUsersAdminGuard } from '../guards/list-users-admin.guard.js';
 import { ListUsersQuery } from '../queries/list-users/list-users.query.js';
+import { GetAdminUserQuery } from '../queries/get-admin-user/get-admin-user.query.js';
+import { AdminUserDetailDto } from '../dtos/admin-user-detail.dto.js';
 
 @ApiTags('Usuarios')
 @ApiBearerAuth()
@@ -77,6 +89,19 @@ export class UsersController {
   @ApiForbiddenResponse({ description: 'Se requiere el rol ADMIN.' })
   list(@Query({ schema: listUsersSchema }) query: ListUsersDto) {
     return this.queries.execute(new ListUsersQuery(query));
+  }
+
+  @Get(':id')
+  @Authenticate({ providers: [JwtAuthProvider] })
+  @UseGuards(ListUsersAdminGuard)
+  @ApiOperation({ summary: 'Consultar un usuario (solo administradores)' })
+  @ApiOkResponse({ type: AdminUserDetailDto })
+  @ApiBadRequestResponse({ description: 'Identificador inválido.' })
+  @ApiUnauthorizedResponse({ description: 'Token ausente o inválido.' })
+  @ApiForbiddenResponse({ description: 'Se requiere el rol ADMIN.' })
+  @ApiNotFoundResponse({ description: 'Usuario no encontrado.' })
+  getAdmin(@Param('id', ParseUUIDPipe) id: string) {
+    return this.queries.execute(new GetAdminUserQuery(id));
   }
 
   @Post()

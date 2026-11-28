@@ -54,6 +54,7 @@ export class ListUsersHandler implements IQueryHandler<ListUsersQuery> {
       .addSelect('u.email', 'email')
       .addSelect('u.role', 'role')
       .addSelect('u.emailVerified', 'emailVerified')
+      .addSelect('u.isActive', 'isActive')
       .addSelect('person.name', 'name')
       .addSelect('person.lastName', 'lastName')
       .addSelect('person.phone', 'phone')
@@ -65,11 +66,21 @@ export class ListUsersHandler implements IQueryHandler<ListUsersQuery> {
 
     return {
       items: rows.map(
-        ({ id, email, role, emailVerified, name, lastName, phone }) => ({
+        ({
           id,
           email,
           role,
           emailVerified,
+          isActive,
+          name,
+          lastName,
+          phone,
+        }) => ({
+          id,
+          email,
+          role,
+          emailVerified,
+          isActive,
           person: name === null ? null : { name, lastName, phone },
         }),
       ),

@@ -39,6 +39,9 @@ export class ListedUserDto {
   @ApiProperty()
   emailVerified: boolean;
 
+  @ApiProperty()
+  isActive: boolean;
+
   @ApiProperty({
     type: 'object',
     nullable: true,

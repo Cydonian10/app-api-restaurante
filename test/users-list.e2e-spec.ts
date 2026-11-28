@@ -65,6 +65,7 @@ describe('GET /api/v1/users', () => {
           [UserRole.ADMIN, UserRole.COCINA, UserRole.CLIENTE][index] ??
           UserRole.CLIENTE,
         emailVerified: index === 0 || index === 2,
+        ...(index === 1 ? { isActive: false } : {}),
         passwordHash: 'not-exposed',
         createdAt,
       })),
@@ -146,6 +147,7 @@ describe('GET /api/v1/users', () => {
       email: emails[1],
       role: UserRole.COCINA,
       emailVerified: false,
+      isActive: false,
       person: { name: 'Ana%', lastName: 'Pérez', phone: '123456' },
     });
     expect(body.items[3]).toEqual({
@@ -153,8 +155,43 @@ describe('GET /api/v1/users', () => {
       email: emails[3],
       role: UserRole.CLIENTE,
       emailVerified: false,
+      isActive: true,
       person: null,
     });
+  });
+
+  it('returns full administrative details for inactive users and null for missing persons', async () => {
+    const response = await request(app.getHttpServer())
+      .get(`${path}/${staffId}`)
+      .set('Authorization', `Bearer ${adminToken}`)
+      .expect(200);
+    expect(response.body).toEqual({
+      id: staffId,
+      email: emails[1],
+      role: UserRole.COCINA,
+      emailVerified: false,
+      isActive: false,
+      person: {
+        name: 'Ana%',
+        lastName: 'Pérez',
+        phone: '123456',
+        document: 'not-exposed',
+        birthDate: null,
+        residence: 'not-exposed',
+      },
+    });
+    const missingPerson = await request(app.getHttpServer())
+      .get(`${path}/${noPersonId}`)
+      .set('Authorization', `Bearer ${adminToken}`)
+      .expect(200);
+    expect(missingPerson.body.person).toBeNull();
+  });
+
+  it('returns 404 for a nonexistent user', async () => {
+    await request(app.getHttpServer())
+      .get(`${path}/${randomUUID()}`)
+      .set('Authorization', `Bearer ${adminToken}`)
+      .expect(404);
   });
 
   it.each([

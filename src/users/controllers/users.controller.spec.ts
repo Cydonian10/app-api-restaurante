@@ -25,6 +25,7 @@ describe('POST /users authorization and validation', () => {
   let app: INestApplication;
   let tokens: TokenService;
   const commands = { execute: vi.fn() };
+  const queries = { execute: vi.fn() };
   const users = {
     findOneBy: vi.fn(async ({ id }: { id: string }) =>
       Object.values(UserRole).includes(id as UserRole)
@@ -54,7 +55,7 @@ describe('POST /users authorization and validation', () => {
         JwtAuthProvider,
         { provide: getRepositoryToken(User), useValue: users },
         { provide: CommandBus, useValue: commands },
-        { provide: QueryBus, useValue: { execute: vi.fn() } },
+        { provide: QueryBus, useValue: queries },
       ],
     }).compile();
     app = module.createNestApplication();
@@ -64,6 +65,7 @@ describe('POST /users authorization and validation', () => {
   });
 
   beforeEach(() => {
+    queries.execute.mockReset();
     commands.execute.mockReset();
     commands.execute.mockResolvedValue({
       id: 'created-user',
@@ -125,5 +127,47 @@ describe('POST /users authorization and validation', () => {
       .send({ ...data, role: 'INVALID' })
       .expect(400);
     expect(commands.execute).not.toHaveBeenCalled();
+  });
+
+  describe('GET /users/:id', () => {
+    const id = 'a27aa1c9-16ef-46b8-9255-7961a69e4015';
+
+    it('requires authentication and ADMIN before querying a detail', async () => {
+      await request(app.getHttpServer()).get(`/users/${id}`).expect(401);
+      const { accessToken } = await tokens.issue(UserRole.CLIENTE);
+      await request(app.getHttpServer())
+        .get(`/users/${id}`)
+        .set('Authorization', `Bearer ${accessToken}`)
+        .expect(403);
+      expect(queries.execute).not.toHaveBeenCalled();
+    });
+
+    it('validates the id before querying the detail', async () => {
+      const { accessToken } = await tokens.issue(UserRole.ADMIN);
+      await request(app.getHttpServer())
+        .get('/users/not-a-uuid')
+        .set('Authorization', `Bearer ${accessToken}`)
+        .expect(400);
+      expect(queries.execute).not.toHaveBeenCalled();
+    });
+
+    it('allows an administrator to read the detail', async () => {
+      const detail = {
+        id,
+        email: 'ana@example.com',
+        role: UserRole.CLIENTE,
+        emailVerified: false,
+        isActive: false,
+        person: null,
+      };
+      queries.execute.mockResolvedValue(detail);
+      const { accessToken } = await tokens.issue(UserRole.ADMIN);
+      const response = await request(app.getHttpServer())
+        .get(`/users/${id}`)
+        .set('Authorization', `Bearer ${accessToken}`)
+        .expect(200);
+      expect(response.body).toEqual(detail);
+      expect(queries.execute.mock.calls[0][0]).toMatchObject({ id });
+    });
   });
 });
