@@ -30,12 +30,12 @@ import {
   OrderResponseDto,
 } from '../dtos/order-swagger.dto.js';
 import { OrdersGuard } from '../guards/orders.guard.js';
+import { OrdersReadGuard } from '../guards/orders-read.guard.js';
 import { ListOrdersQuery } from '../queries/list-orders/list-orders.query.js';
 
 @ApiTags('Órdenes')
 @ApiBearerAuth()
 @Authenticate({ providers: [JwtAuthProvider] })
-@UseGuards(OrdersGuard)
 @ApiUnauthorizedResponse({ description: 'Token ausente o inválido.' })
 @ApiForbiddenResponse({ description: 'Rol no autorizado.' })
 @Controller('table-sessions/:id/orders')
@@ -46,6 +46,7 @@ export class TableSessionOrdersController {
   ) {}
 
   @Post()
+  @UseGuards(OrdersGuard)
   @ApiOperation({ summary: 'Crear una orden para una atención abierta' })
   @ApiBody({ type: OrderItemsInputDto })
   @ApiCreatedResponse({ type: OrderResponseDto })
@@ -62,6 +63,7 @@ export class TableSessionOrdersController {
   }
 
   @Get()
+  @UseGuards(OrdersReadGuard)
   @ApiOperation({ summary: 'Listar las órdenes de una atención' })
   @ApiOkResponse({ type: [OrderResponseDto] })
   @ApiBadRequestResponse({ description: 'Identificador inválido.' })

@@ -13,9 +13,7 @@ export class OrdersGuard implements CanActivate {
       .getRequest<{ user?: { role: UserRole } }>();
     return (
       request.user !== undefined &&
-      [UserRole.ADMIN, UserRole.ATENCION, UserRole.MOZO].includes(
-        request.user.role,
-      )
+      [UserRole.ADMIN, UserRole.MOZO].includes(request.user.role)
     );
   }
 }

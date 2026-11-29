@@ -31,12 +31,12 @@ import {
   OrderResponseDto,
 } from '../dtos/order-swagger.dto.js';
 import { OrdersGuard } from '../guards/orders.guard.js';
+import { OrdersReadGuard } from '../guards/orders-read.guard.js';
 import { GetOrderQuery } from '../queries/get-order/get-order.query.js';
 
 @ApiTags('Órdenes')
 @ApiBearerAuth()
 @Authenticate({ providers: [JwtAuthProvider] })
-@UseGuards(OrdersGuard)
 @ApiUnauthorizedResponse({ description: 'Token ausente o inválido.' })
 @ApiForbiddenResponse({ description: 'Rol no autorizado.' })
 @Controller('orders')
@@ -47,6 +47,7 @@ export class OrdersController {
   ) {}
 
   @Get(':id')
+  @UseGuards(OrdersReadGuard)
   @ApiOperation({ summary: 'Consultar una orden' })
   @ApiOkResponse({ type: OrderResponseDto })
   @ApiBadRequestResponse({ description: 'Identificador inválido.' })
@@ -56,6 +57,7 @@ export class OrdersController {
   }
 
   @Post(':id/items')
+  @UseGuards(OrdersGuard)
   @ApiOperation({ summary: 'Agregar ítems a una orden' })
   @ApiBody({ type: OrderItemsInputDto })
   @ApiCreatedResponse({ type: [OrderItemResponseDto] })

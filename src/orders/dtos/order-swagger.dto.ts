@@ -43,6 +43,32 @@ export class OrderItemResponseDto {
 export class OrderResponseDto {
   @ApiProperty({ format: 'uuid' }) id: string;
   @ApiProperty({ format: 'uuid' }) tableSessionId: string;
+  @ApiProperty({ format: 'uuid' }) customerId: string;
   @ApiProperty({ type: String, format: 'date-time' }) createdAt: Date;
   @ApiProperty({ type: [OrderItemResponseDto] }) items: OrderItemResponseDto[];
+}
+
+export class TableSessionCustomerResponseDto {
+  @ApiProperty({ format: 'uuid' }) id: string;
+  @ApiProperty({ type: 'integer', minimum: 1 }) sequence: number;
+  @ApiProperty({ type: String, nullable: true }) name: string | null;
+  @ApiProperty({ description: 'Nombre del cliente o etiqueta automática.' })
+  displayName: string;
+  @ApiProperty({
+    example: '47.50',
+    description: 'Total provisional de unidades no canceladas.',
+  })
+  total: string;
+  @ApiProperty({ type: [OrderResponseDto] }) orders: OrderResponseDto[];
+}
+export class OpenTableSessionResponseDto {
+  @ApiProperty({ format: 'uuid' }) id: string;
+  @ApiProperty({ type: String, format: 'date-time' }) openedAt: Date;
+  @ApiProperty({ type: [TableSessionCustomerResponseDto] })
+  customers: TableSessionCustomerResponseDto[];
+}
+export class TableSessionDetailResponseDto {
+  @ApiProperty({ format: 'uuid' }) tableId: string;
+  @ApiProperty({ type: OpenTableSessionResponseDto, nullable: true })
+  session: OpenTableSessionResponseDto | null;
 }

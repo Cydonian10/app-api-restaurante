@@ -231,7 +231,7 @@ describe('órdenes HTTP en base temporal exclusiva', () => {
       .update(created.body.items[1].id, { status: OrderItemStatus.CANCELLED });
     await request(app.getHttpServer())
       .post(`${base}/orders/${orderId}/items`)
-      .set('Authorization', auth(UserRole.ATENCION))
+      .set('Authorization', auth(UserRole.MOZO))
       .send(payload())
       .expect(201);
     const detail = await request(app.getHttpServer())
@@ -381,36 +381,33 @@ describe('órdenes HTTP en base temporal exclusiva', () => {
     expect(await db.getRepository(OrderItem).count()).toBe(1);
   });
 
-  it('autoriza exclusivamente ADMIN, ATENCION y MOZO en los cuatro endpoints', async () => {
-    const created = await request(app.getHttpServer())
-      .post(`${base}/table-sessions/${session.id}/orders`)
-      .set('Authorization', auth())
-      .send(payload())
-      .expect(201);
-    const operations = [
-      ['get', `orders/${created.body.id}`],
-      ['get', `table-sessions/${session.id}/orders`],
-      ['post', `orders/${created.body.id}/items`],
-      ['post', `table-sessions/${session.id}/orders`],
-    ] as const;
-    for (const [method, path] of operations) {
-      await request(app.getHttpServer())
-        [method](`${base}/${path}`)
-        .send(payload())
-        .expect(401);
-      for (const role of [UserRole.COCINA, UserRole.CLIENTE])
-        await request(app.getHttpServer())
-          [method](`${base}/${path}`)
-          .set('Authorization', auth(role))
-          .send(payload())
-          .expect(403);
-      for (const role of [UserRole.ADMIN, UserRole.ATENCION, UserRole.MOZO])
-        await request(app.getHttpServer())
-          [method](`${base}/${path}`)
-          .set('Authorization', auth(role))
-          .send(payload())
-          .expect(method === 'post' ? 201 : 200);
+  it('separa permisos de lectura y escritura para pedidos y atención', async () => {
+    const created = await request(app.getHttpServer()).post(`${base}/table-sessions/${session.id}/orders`).set('Authorization', auth()).send(payload()).expect(201);
+    for (const path of [`orders/${created.body.id}`, `table-sessions/${session.id}/orders`, `dining/tables/${session.tableId}/session`]) {
+      await request(app.getHttpServer()).get(`${base}/${path}`).expect(401);
+      for (const role of [UserRole.ADMIN, UserRole.MOZO, UserRole.COCINA]) await request(app.getHttpServer()).get(`${base}/${path}`).set('Authorization', auth(role)).expect(200);
+      for (const role of [UserRole.ATENCION, UserRole.CLIENTE]) await request(app.getHttpServer()).get(`${base}/${path}`).set('Authorization', auth(role)).expect(403);
     }
+    for (const path of [`orders/${created.body.id}/items`, `table-sessions/${session.id}/orders`]) {
+      for (const role of [UserRole.ATENCION, UserRole.CLIENTE, UserRole.COCINA]) await request(app.getHttpServer()).post(`${base}/${path}`).set('Authorization', auth(role)).send(payload()).expect(403);
+      for (const role of [UserRole.ADMIN, UserRole.MOZO]) await request(app.getHttpServer()).post(`${base}/${path}`).set('Authorization', auth(role)).send(payload()).expect(201);
+    }
+  });
+
+  it('devuelve clientes separados y total exacto sin unidades canceladas', async () => {
+    const first = await request(app.getHttpServer()).post(`${base}/table-sessions/${session.id}/orders`).set('Authorization', auth()).send({ items: [{ productId: menu.id, quantity: 3 }] }).expect(201);
+    await request(app.getHttpServer()).post(`${base}/table-sessions/${session.id}/orders`).set('Authorization', auth()).send(payload()).expect(201);
+    await db.getRepository(OrderItem).update(first.body.items[0].id, { status: OrderItemStatus.CANCELLED });
+    await db.getRepository(OrderItem).update(first.body.items[1].id, { status: OrderItemStatus.DELIVERED, deliveredAt: new Date() });
+    const result = await request(app.getHttpServer()).get(`${base}/dining/tables/${session.tableId}/session`).set('Authorization', auth(UserRole.MOZO)).expect(200);
+    expect(result.body.tableId).toBe(session.tableId);
+    expect(result.body.session.customers).toHaveLength(2);
+    expect(result.body.session.customers.map((c: { total: string }) => c.total).sort()).toEqual(['12.50', '25.00']);
+    expect(result.body.session.customers[0].orders[0].items).toHaveLength(3);
+    await db.getRepository(TableSession).update(session.id, { closedAt: new Date() });
+    const empty = await request(app.getHttpServer()).get(`${base}/dining/tables/${session.tableId}/session`).set('Authorization', auth()).expect(200);
+    expect(empty.body).toEqual({ tableId: session.tableId, session: null });
+    await request(app.getHttpServer()).get(`${base}/dining/tables/${randomUUID()}/session`).set('Authorization', auth()).expect(404);
   });
 
   it('espera un cierre concurrente y rechaza el agregado después del commit', async () => {
