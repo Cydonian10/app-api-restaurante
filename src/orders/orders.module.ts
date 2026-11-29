@@ -1,3 +1,6 @@
+import { CatalogSnapshotController } from './controllers/catalog-snapshot.controller.js';
+import { CreateCatalogSnapshotHandler } from './commands/create-catalog-snapshot/create-catalog-snapshot.handler.js';
+import { CreateTableOrderHandler } from './commands/create-table-order/create-table-order.handler.js';
 import { Module } from '@nestjs/common';
 import { CreateOrderHandler } from './commands/create-order/create-order.handler.js';
 import { AddOrderItemsHandler } from './commands/add-order-items/add-order-items.handler.js';
@@ -15,8 +18,11 @@ import { OrdersGuard } from './guards/orders.guard.js';
     OrdersController,
     TableSessionOrdersController,
     TableSessionController,
+    CatalogSnapshotController,
   ],
   providers: [
+    CreateCatalogSnapshotHandler,
+    CreateTableOrderHandler,
     OrdersGuard,
     OrdersReadGuard,
     GetTableSessionHandler,
