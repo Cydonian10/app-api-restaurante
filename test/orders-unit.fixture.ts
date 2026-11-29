@@ -1,5 +1,6 @@
 import { vi } from 'vitest';
 import { DataSource } from 'typeorm';
+import { TableSessionCustomer } from '../src/orders/entities/table-session-customer.entity.js';
 import { Product } from '../src/products/entities/product.entity.js';
 import { ProductType } from '../src/products/enums/product-type.enum.js';
 import { TableSession } from '../src/dining/entities/table-session.entity.js';
@@ -33,6 +34,7 @@ export function commandFixture() {
   const sessionRepo = {
     findOne: vi.fn().mockImplementation(async () => session),
   };
+  const customerRepo = { findOne: vi.fn().mockResolvedValue(null) };
   const productRepo = {
     findOne: vi
       .fn()
@@ -45,7 +47,9 @@ export function commandFixture() {
         ? sessionRepo
         : entity === Product
           ? productRepo
-          : undefined,
+          : entity === TableSessionCustomer
+            ? customerRepo
+            : undefined,
     ),
     findOneBy: vi
       .fn()
@@ -62,6 +66,7 @@ export function commandFixture() {
     session,
     sessionRepo,
     productRepo,
+    customerRepo,
     products,
   };
 }

@@ -21,6 +21,7 @@ import { ProductType } from '../src/products/enums/product-type.enum.js';
 import { Zone } from '../src/dining/entities/zone.entity.js';
 import { DiningTable } from '../src/dining/entities/dining-table.entity.js';
 import { TableSession } from '../src/dining/entities/table-session.entity.js';
+import { TableSessionCustomer } from '../src/orders/entities/table-session-customer.entity.js';
 import { Order } from '../src/orders/entities/order.entity.js';
 import { OrderItem } from '../src/orders/entities/order-item.entity.js';
 import { MenuSelection } from '../src/orders/entities/menu-selection.entity.js';
@@ -69,6 +70,7 @@ describe('órdenes HTTP en base temporal exclusiva', () => {
         Zone,
         DiningTable,
         TableSession,
+        TableSessionCustomer,
         Order,
         OrderItem,
         MenuSelection,
@@ -131,7 +133,7 @@ describe('órdenes HTTP en base temporal exclusiva', () => {
   afterEach(async () => {
     if (db?.isInitialized)
       await db.query(
-        'TRUNCATE menu_selections, order_items, orders, payments, table_sessions, dining_tables, zones, products CASCADE',
+        'TRUNCATE menu_selections, order_items, orders, table_session_customers, payments, table_sessions, dining_tables, zones, products CASCADE',
       );
   });
   afterAll(async () => {
@@ -142,6 +144,17 @@ describe('órdenes HTTP en base temporal exclusiva', () => {
         await admin.query(`DROP DATABASE "${database}" WITH (FORCE)`);
       await admin.destroy();
     }
+  });
+
+  it('vincula pedidos al cliente de la misma atención y evita identificadores duplicados', async () => {
+    const customers = db.getRepository(TableSessionCustomer);
+    const customer = await customers.save({ tableSessionId: session.id, sequence: 1, name: null });
+    await expect(customers.save({ tableSessionId: session.id, sequence: 1, name: 'Otro' })).rejects.toThrow();
+    const zone = await db.getRepository(Zone).save({ name: randomUUID() });
+    const otherTable = await db.getRepository(DiningTable).save({ zoneId: zone.id, number: 2, capacity: 4, positionX: 0, positionY: 0 });
+    const otherSession = await db.getRepository(TableSession).save({ tableId: otherTable.id, partySize: 1 });
+    await expect(db.getRepository(Order).save({ tableSessionId: otherSession.id, customerId: customer.id })).rejects.toThrow();
+    await expect(db.getRepository(Order).save({ tableSessionId: session.id, customerId: customer.id })).resolves.toMatchObject({ customerId: customer.id });
   });
 
   it('publica los cuatro endpoints y contratos de órdenes en OpenAPI', () => {
