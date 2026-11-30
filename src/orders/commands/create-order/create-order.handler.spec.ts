@@ -5,6 +5,7 @@ import {
 } from '@nestjs/common';
 import { describe, expect, it } from 'vitest';
 import { commandFixture } from '../../../../test/orders-unit.fixture.js';
+import { TableSessionCustomer } from '../../entities/table-session-customer.entity.js';
 import { OrderItem } from '../../entities/order-item.entity.js';
 import { MenuSelection } from '../../entities/menu-selection.entity.js';
 import { CreateOrderCommand } from './create-order.command.js';
@@ -51,6 +52,19 @@ describe('CreateOrderHandler', () => {
         drinkProductId: 'drink',
       }),
     );
+  });
+
+  it('asigna un cliente anónimo nuevo al pedido existente sin cambiar el contrato', async () => {
+    const fixture = commandFixture();
+    fixture.customerRepo.findOne.mockResolvedValue({ sequence: 2 });
+    const result = await new CreateOrderHandler(fixture.db).execute(
+      new CreateOrderCommand('session', [{ productId: 'product', quantity: 1 }]),
+    );
+    expect(fixture.manager.save).toHaveBeenCalledWith(
+      TableSessionCustomer,
+      expect.objectContaining({ tableSessionId: 'session', sequence: 3, name: null }),
+    );
+    expect(result.items).toHaveLength(1);
   });
 
   it.each([

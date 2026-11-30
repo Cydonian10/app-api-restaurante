@@ -43,6 +43,73 @@ export class OrderItemResponseDto {
 export class OrderResponseDto {
   @ApiProperty({ format: 'uuid' }) id: string;
   @ApiProperty({ format: 'uuid' }) tableSessionId: string;
+  @ApiProperty({ format: 'uuid' }) customerId: string;
   @ApiProperty({ type: String, format: 'date-time' }) createdAt: Date;
   @ApiProperty({ type: [OrderItemResponseDto] }) items: OrderItemResponseDto[];
+}
+
+export class TableSessionCustomerResponseDto {
+  @ApiProperty({ format: 'uuid' }) id: string;
+  @ApiProperty({ type: 'integer', minimum: 1 }) sequence: number;
+  @ApiProperty({ type: String, nullable: true }) name: string | null;
+  @ApiProperty({ description: 'Nombre del cliente o etiqueta automática.' })
+  displayName: string;
+  @ApiProperty({
+    example: '47.50',
+    description: 'Total provisional de unidades no canceladas.',
+  })
+  total: string;
+  @ApiProperty({ type: [OrderResponseDto] }) orders: OrderResponseDto[];
+}
+export class OpenTableSessionResponseDto {
+  @ApiProperty({ format: 'uuid' }) id: string;
+  @ApiProperty({ type: String, format: 'date-time' }) openedAt: Date;
+  @ApiProperty({ type: [TableSessionCustomerResponseDto] })
+  customers: TableSessionCustomerResponseDto[];
+}
+export class TableSessionDetailResponseDto {
+  @ApiProperty({ format: 'uuid' }) tableId: string;
+  @ApiProperty({ type: OpenTableSessionResponseDto, nullable: true })
+  session: OpenTableSessionResponseDto | null;
+}
+
+export class CatalogSnapshotProductDto {
+  @ApiProperty({ format: 'uuid' }) id: string;
+  @ApiProperty() nombre: string;
+  @ApiProperty({ example: '12.50' }) precio: string;
+  @ApiProperty({
+    enum: ['BEBIDA', 'EXTRA', 'PLATO_FONDO', 'POSTRE', 'MENU', 'BEBIDA_MENU'],
+  })
+  tipo: string;
+  @ApiProperty({ type: String, nullable: true }) descripcion: string | null;
+  @ApiProperty({ type: String, nullable: true }) imageUrl: string | null;
+}
+export class CatalogSnapshotResponseDto {
+  @ApiProperty({ format: 'uuid' }) id: string;
+  @ApiProperty({ type: [CatalogSnapshotProductDto] })
+  products: CatalogSnapshotProductDto[];
+  @ApiProperty({ type: String, format: 'date-time' }) createdAt: Date;
+}
+export class CreateTableOrderInputDto extends OrderItemsInputDto {
+  @ApiProperty({ format: 'uuid' }) snapshotId: string;
+  @ApiPropertyOptional({
+    format: 'uuid',
+    description: 'Cliente existente en la atención; excluye customerName.',
+  })
+  customerId?: string;
+  @ApiPropertyOptional({
+    description: 'Nombre opcional para un cliente nuevo; excluye customerId.',
+  })
+  customerName?: string;
+}
+export class CreatedCustomerDto {
+  @ApiProperty({ format: 'uuid' }) id: string;
+  @ApiProperty({ format: 'uuid' }) tableSessionId: string;
+  @ApiProperty({ type: 'integer' }) sequence: number;
+  @ApiProperty({ type: String, nullable: true }) name: string | null;
+}
+export class CreateTableOrderResponseDto {
+  @ApiProperty({ format: 'uuid' }) sessionId: string;
+  @ApiProperty({ type: CreatedCustomerDto }) customer: CreatedCustomerDto;
+  @ApiProperty({ type: OrderResponseDto }) order: OrderResponseDto;
 }
