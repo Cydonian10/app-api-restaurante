@@ -9,8 +9,8 @@ import { ListKitchenItemsQuery } from './list-kitchen-items.query.js';
 export class ListKitchenItemsHandler implements IQueryHandler<ListKitchenItemsQuery> {
   constructor(private readonly db: DataSource) {}
 
-  async execute() {
-    const items = await this.db
+  async execute(filter?: { orderId?: string; itemId?: string }) {
+    const query = this.db
       .getRepository(OrderItem)
       .createQueryBuilder('item')
       .innerJoinAndSelect('item.order', 'order')
@@ -29,8 +29,10 @@ export class ListKitchenItemsHandler implements IQueryHandler<ListKitchenItemsQu
         cancelled: OrderItemStatus.CANCELLED,
       })
       .orderBy('item.createdAt', 'ASC')
-      .addOrderBy('item.id', 'ASC')
-      .getMany();
+      .addOrderBy('item.id', 'ASC');
+    if (filter?.orderId) query.andWhere('item.orderId = :orderId', { orderId: filter.orderId });
+    if (filter?.itemId) query.andWhere('item.id = :itemId', { itemId: filter.itemId });
+    const items = await query.getMany();
 
     return items.map((item) => {
       const { order, ...unit } = item;

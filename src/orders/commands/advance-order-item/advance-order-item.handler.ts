@@ -2,6 +2,7 @@ import {
   ConflictException,
   ForbiddenException,
   NotFoundException,
+  Optional,
 } from '@nestjs/common';
 import { CommandHandler, type ICommandHandler } from '@nestjs/cqrs';
 import { DataSource } from 'typeorm';
@@ -11,6 +12,7 @@ import { Order } from '../../entities/order.entity.js';
 import { OrderItemStatus } from '../../enums/order-item-status.enum.js';
 import { lockOpenSession } from '../order-items.js';
 import { AdvanceOrderItemCommand } from './advance-order-item.command.js';
+import { KitchenEvents } from '../../realtime/kitchen-events.service.js';
 
 const previousStatus: Partial<Record<OrderItemStatus, OrderItemStatus>> = {
   [OrderItemStatus.IN_PREPARATION]: OrderItemStatus.PENDING,
@@ -20,9 +22,12 @@ const previousStatus: Partial<Record<OrderItemStatus, OrderItemStatus>> = {
 
 @CommandHandler(AdvanceOrderItemCommand)
 export class AdvanceOrderItemHandler implements ICommandHandler<AdvanceOrderItemCommand> {
-  constructor(private readonly db: DataSource) {}
+  constructor(
+    private readonly db: DataSource,
+    @Optional() private readonly events?: KitchenEvents,
+  ) {}
 
-  execute({ itemId, status, role }: AdvanceOrderItemCommand) {
+  async execute({ itemId, status, role }: AdvanceOrderItemCommand) {
     if (
       ![UserRole.ADMIN, UserRole.COCINA, UserRole.MOZO].includes(role) ||
       (role === UserRole.MOZO && status !== OrderItemStatus.DELIVERED)
@@ -31,7 +36,7 @@ export class AdvanceOrderItemHandler implements ICommandHandler<AdvanceOrderItem
         'Rol no autorizado para cambiar este estado',
       );
     }
-    return this.db.transaction(async (manager) => {
+    const item = await this.db.transaction(async (manager) => {
       const existing = await manager.findOneBy(OrderItem, { id: itemId });
       if (!existing)
         throw new NotFoundException('Unidad de pedido no encontrada');
@@ -52,5 +57,7 @@ export class AdvanceOrderItemHandler implements ICommandHandler<AdvanceOrderItem
         status === OrderItemStatus.DELIVERED ? new Date() : null;
       return manager.save(OrderItem, item);
     });
+    await this.events?.itemStatusChanged(item.id);
+    return item;
   }
 }

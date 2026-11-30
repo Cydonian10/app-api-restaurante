@@ -35,5 +35,6 @@ import { TypeOrmModule } from '@nestjs/typeorm';
     GoogleOidcClient,
     OidcFlowStore,
   ],
+  exports: [JwtAuthProvider],
 })
 export class AuthModule {}

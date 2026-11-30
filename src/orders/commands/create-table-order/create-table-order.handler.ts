@@ -2,6 +2,7 @@ import {
   BadRequestException,
   ConflictException,
   NotFoundException,
+  Optional,
 } from '@nestjs/common';
 import { CommandHandler, type ICommandHandler } from '@nestjs/cqrs';
 import { DataSource, IsNull } from 'typeorm';
@@ -19,13 +20,17 @@ import { Order } from '../../entities/order.entity.js';
 import { TableSessionCustomer } from '../../entities/table-session-customer.entity.js';
 import { OrderItemStatus } from '../../enums/order-item-status.enum.js';
 import { CreateTableOrderCommand } from './create-table-order.command.js';
+import { KitchenEvents } from '../../realtime/kitchen-events.service.js';
 
 @CommandHandler(CreateTableOrderCommand)
 export class CreateTableOrderHandler implements ICommandHandler<CreateTableOrderCommand> {
-  constructor(private readonly db: DataSource) {}
+  constructor(
+    private readonly db: DataSource,
+    @Optional() private readonly events?: KitchenEvents,
+  ) {}
 
   async execute({ tableId, input }: CreateTableOrderCommand) {
-    return this.db.transaction(async (manager) => {
+    const created = await this.db.transaction(async (manager) => {
       // El bloqueo de mesa serializa apertura de atención y numeración de clientes.
       const table = await manager.getRepository(DiningTable).findOne({
         where: { id: tableId, active: true },
@@ -155,5 +160,7 @@ export class CreateTableOrderHandler implements ICommandHandler<CreateTableOrder
       }
       return { sessionId: session.id, customer, order: { ...order, items } };
     });
+    await this.events?.orderCreated(created.order.id);
+    return created;
   }
 }
