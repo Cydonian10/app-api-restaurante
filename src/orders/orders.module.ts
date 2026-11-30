@@ -12,6 +12,10 @@ import { TableSessionController } from './controllers/table-session.controller.j
 import { GetTableSessionHandler } from './queries/get-table-session/get-table-session.handler.js';
 import { OrdersReadGuard } from './guards/orders-read.guard.js';
 import { OrdersGuard } from './guards/orders.guard.js';
+import { KitchenController } from './controllers/kitchen.controller.js';
+import { KitchenGuard } from './guards/kitchen.guard.js';
+import { ListKitchenItemsHandler } from './queries/list-kitchen-items/list-kitchen-items.handler.js';
+import { AdvanceOrderItemHandler } from './commands/advance-order-item/advance-order-item.handler.js';
 
 @Module({
   controllers: [
@@ -19,6 +23,7 @@ import { OrdersGuard } from './guards/orders.guard.js';
     TableSessionOrdersController,
     TableSessionController,
     CatalogSnapshotController,
+    KitchenController,
   ],
   providers: [
     CreateCatalogSnapshotHandler,
@@ -30,6 +35,9 @@ import { OrdersGuard } from './guards/orders.guard.js';
     AddOrderItemsHandler,
     GetOrderHandler,
     ListOrdersHandler,
+    KitchenGuard,
+    ListKitchenItemsHandler,
+    AdvanceOrderItemHandler,
   ],
 })
 export class OrdersModule {}

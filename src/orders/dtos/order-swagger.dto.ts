@@ -40,6 +40,21 @@ export class OrderItemResponseDto {
   @ApiPropertyOptional({ type: MenuSelectionResponseDto, nullable: true })
   menuSelection?: MenuSelectionResponseDto | null;
 }
+export class KitchenItemResponseDto extends OrderItemResponseDto {
+  @ApiProperty({ type: 'integer' }) tableNumber: number;
+  @ApiProperty() zoneName: string;
+  @ApiProperty() customerDisplayName: string;
+}
+export class AdvanceOrderItemInputDto {
+  @ApiProperty({
+    enum: [
+      OrderItemStatus.IN_PREPARATION,
+      OrderItemStatus.READY,
+      OrderItemStatus.DELIVERED,
+    ],
+  })
+  status: OrderItemStatus;
+}
 export class OrderResponseDto {
   @ApiProperty({ format: 'uuid' }) id: string;
   @ApiProperty({ format: 'uuid' }) tableSessionId: string;

@@ -1,4 +1,16 @@
 import { z } from 'zod';
+import { OrderItemStatus } from '../enums/order-item-status.enum.js';
+
+export const advanceOrderItemSchema = z
+  .object({
+    status: z.enum([
+      OrderItemStatus.IN_PREPARATION,
+      OrderItemStatus.READY,
+      OrderItemStatus.DELIVERED,
+    ]),
+  })
+  .strict();
+export type AdvanceOrderItemDto = z.infer<typeof advanceOrderItemSchema>;
 
 const selectionSchema = z
   .object({
